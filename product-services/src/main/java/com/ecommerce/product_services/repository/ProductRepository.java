@@ -12,7 +12,14 @@ public interface ProductRepository extends MongoRepository<Product, String> {
     @Query("{ 'category': { $regex: ?0, $options: 'i' } }")
     List<Product> findByCategory(String category);
 
-    // Find products by exact name match (case-insensitive)
     @Query("{ 'name': { $regex: ?0, $options: 'i' } }")
     List<Product> findByNameIgnoreCase(String name);
+    
+    @Query("{ $or: [ " +
+           "{ 'name': { $regex: ?0, $options: 'i' } }, " +
+           "{ 'brand': { $regex: ?0, $options: 'i' } }, " +
+           "{ 'category': { $regex: ?0, $options: 'i' } }, " +
+           "{ 'description': { $regex: ?0, $options: 'i' } } " +
+           "] }")
+    List<Product> searchByMultipleFields(String searchTerm);
 }

@@ -16,18 +16,17 @@ public class UserDataController {
     private UserRepository userRepository;
 
     @GetMapping("/{id}")
-    public User getUserById(@PathVariable Long id) {
+    public User getUserById(@PathVariable("id") Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody Map<String, String> updates) {
+    public ResponseEntity<?> updateUser(@PathVariable("id") Long id, @RequestBody Map<String, String> updates) {
         try {
             User user = userRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
-            // Update only the fields that are provided
             if (updates.containsKey("name")) {
                 user.setName(updates.get("name"));
             }
@@ -36,6 +35,12 @@ public class UserDataController {
             }
             if (updates.containsKey("address")) {
                 user.setAddress(updates.get("address"));
+            }
+            if (updates.containsKey("businessName")) {
+                user.setBusinessName(updates.get("businessName"));
+            }
+            if (updates.containsKey("businessDescription")) {
+                user.setBusinessDescription(updates.get("businessDescription"));
             }
 
             User updatedUser = userRepository.save(user);

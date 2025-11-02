@@ -81,6 +81,27 @@ public class ProductController {
         }
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<?> searchProducts(@RequestParam("q") String q) {
+        try {
+            // Validate input length
+            if (q == null || q.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Search query cannot be empty"));
+            }
+            if (q.length() > 100) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Search query too long"));
+            }
+            if (!InputSanitizer.isValidInput(q)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Invalid search query"));
+            }
+
+            List<Product> products = productService.searchProducts(q);
+            return ResponseEntity.ok(products);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
   
     @PutMapping(value = "/{id}", consumes = "multipart/form-data")
     public ResponseEntity<?> updateProduct(

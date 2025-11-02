@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { useAuth } from "../context/AuthContext";
-import { User, Mail, Shield, Calendar, Package, ShoppingCart, LogOut, Edit, Save, Phone, MapPin } from "lucide-react";
+import { User, Mail, Shield, Calendar, Package, ShoppingCart, LogOut, Edit, Save, MapPin } from "lucide-react";
 import axios from "axios";
 import Toast from "../components/Toast";
 import { useToast } from "../hooks/useToast";
@@ -18,7 +18,6 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    phone: "",
     address: "",
   });
   const { toast, showToast, hideToast } = useToast();
@@ -46,7 +45,6 @@ export default function ProfilePage() {
       setFormData({
         name: response.data.name || "",
         email: response.data.email || "",
-        phone: response.data.phone || "",
         address: response.data.address || "",
       });
     } catch (err) {
@@ -66,7 +64,6 @@ export default function ProfilePage() {
         `${import.meta.env.VITE_USER_SERVICE_URL}/users/${userId}`,
         {
           name: formData.name,
-          phone: formData.phone,
           address: formData.address,
         },
         {
@@ -78,7 +75,6 @@ export default function ProfilePage() {
       setUserInfo({
         ...userInfo,
         name: formData.name,
-        phone: formData.phone,
         address: formData.address,
       });
 
@@ -201,26 +197,14 @@ export default function ProfilePage() {
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Email Address
+                    <span className="text-xs text-gray-500 ml-2">(Cannot be edited)</span>
                   </label>
                   <input
                     type="email"
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-[#FFD814] focus:border-transparent transition"
+                    disabled={true}
+                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 bg-gray-100 cursor-not-allowed"
                     placeholder="Enter your email"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-[#FFD814] focus:border-transparent transition"
-                    placeholder="Enter your phone number"
                   />
                 </div>
 
@@ -292,19 +276,6 @@ export default function ProfilePage() {
                     <div className="text-sm text-gray-600 mb-1">Email Address</div>
                     <div className="text-lg font-semibold text-gray-900">
                       {userInfo?.email || "Not provided"}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Phone */}
-                <div className="flex items-start gap-4">
-                  <div className="bg-yellow-100 p-3 rounded-lg">
-                    <Phone size={24} className="text-yellow-600" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm text-gray-600 mb-1">Phone Number</div>
-                    <div className="text-lg font-semibold text-gray-900">
-                      {formData.phone || "Not provided"}
                     </div>
                   </div>
                 </div>

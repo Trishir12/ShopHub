@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ProductCard from "../components/ProductCard";
 import ProductDetailModal from "../components/ProductDetailModal";
-import { ChevronRight, TrendingUp, Zap, Gift, Tag, ChevronLeft } from "lucide-react";
+import { ChevronRight, TrendingUp, ChevronLeft } from "lucide-react";
 
 export default function ProductPage() {
   const [products, setProducts] = useState([]);
@@ -44,41 +44,24 @@ export default function ProductPage() {
 
   async function searchProducts() {
     try {
-      const searchUrl = `${import.meta.env.VITE_SEARCH_SERVICE_URL}/products/search?q=${encodeURIComponent(searchTerm)}`;
+      // Use product service search endpoint directly
+      const searchUrl = `${import.meta.env.VITE_PRODUCT_SERVICE_URL}/products/search?q=${encodeURIComponent(searchTerm)}`;
       console.log("🔍 Searching with URL:", searchUrl);
       const res = await fetch(searchUrl);
 
       if (!res.ok) {
-        throw new Error(`Search service returned ${res.status}`);
+        throw new Error(`Search returned ${res.status}`);
       }
 
       const data = await res.json();
       console.log("✅ Search results:", data);
 
-      // Transform search results to match Product Service format
-      const transformedData = data.map(product => ({
-        id: product.productId,
-        name: product.name,
-        category: product.category,
-        brand: product.brand,
-        description: product.description,
-        imageUrl: product.imageUrl,
-        merchants: product.merchants ? product.merchants.map(m => ({
-          merchant_id: m.merchantId,
-          name: m.name || "ShopX",
-          price: m.price || product.price,
-          stock: m.stock
-        })) : []
-      }));
-
-      console.log("✅ Transformed search results:", transformedData);
       // Sort search results by newest first (reverse order)
-      const sortedData = [...transformedData].reverse();
+      const sortedData = [...data].reverse();
       setProducts(sortedData);
     } catch (err) {
       console.error("❌ Error searching products:", err);
-      console.log("⚠️ Falling back to product service");
-      // Fallback to regular fetch if search service fails
+      // Fallback to showing all products if search fails
       fetchProducts();
     }
   }
@@ -168,20 +151,6 @@ export default function ProductPage() {
             <div>
               <h1 className="text-4xl font-bold mb-2">Welcome to ShopHub</h1>
               <p className="text-xl mb-4">Your one-stop shop for everything you need</p>
-              <div className="flex gap-4">
-                <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg backdrop-blur-sm">
-                  <Zap className="text-yellow-300" size={20} />
-                  <span>Lightning Deals</span>
-                </div>
-                <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg backdrop-blur-sm">
-                  <Gift className="text-pink-300" size={20} />
-                  <span>Free Delivery</span>
-                </div>
-                <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg backdrop-blur-sm">
-                  <Tag className="text-green-300" size={20} />
-                  <span>Best Prices</span>
-                </div>
-              </div>
             </div>
             <div className="hidden lg:block">
               <img
@@ -324,31 +293,12 @@ export default function ProductPage() {
       {/* Footer Banner */}
       <div className="bg-[#232F3E] text-white mt-12">
         <div className="max-w-[1500px] mx-auto px-4 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-8">
             <div>
               <h3 className="text-xl font-bold mb-4">About ShopHub</h3>
               <p className="text-gray-300">
                 Your trusted online marketplace for quality products at the best prices.
-                Shop with confidence and enjoy fast, free delivery.
               </p>
-            </div>
-            <div>
-              <h3 className="text-xl font-bold mb-4">Quick Links</h3>
-              <ul className="space-y-2 text-gray-300">
-                <li className="hover:text-white cursor-pointer">About Us</li>
-                <li className="hover:text-white cursor-pointer">Contact</li>
-                <li className="hover:text-white cursor-pointer">Help Center</li>
-                <li className="hover:text-white cursor-pointer">Terms & Conditions</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-xl font-bold mb-4">Customer Service</h3>
-              <ul className="space-y-2 text-gray-300">
-                <li className="hover:text-white cursor-pointer">Track Order</li>
-                <li className="hover:text-white cursor-pointer">Returns</li>
-                <li className="hover:text-white cursor-pointer">Shipping Info</li>
-                <li className="hover:text-white cursor-pointer">FAQs</li>
-              </ul>
             </div>
           </div>
           <div className="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">

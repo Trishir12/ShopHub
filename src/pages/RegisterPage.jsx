@@ -22,7 +22,13 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
 
-    // Validate password length
+    
+    if (!form.email.endsWith("@gmail.com")) {
+      setError("Email must be a Gmail address (@gmail.com)");
+      return;
+    }
+
+    
     if (form.password.length < 8) {
       setError("Password must be at least 8 characters long");
       return;
@@ -116,11 +122,14 @@ export default function RegisterPage() {
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   required
-                  placeholder="Enter your email"
+                  placeholder="yourname@gmail.com"
                   autoComplete="off"
                   className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 />
               </div>
+              <p className="mt-1 text-xs text-gray-500">
+                Only Gmail addresses (@gmail.com) are accepted
+              </p>
             </div>
 
             {/* Password Field */}
@@ -178,25 +187,6 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Terms & Conditions */}
-            <div className="flex items-start">
-              <input
-                type="checkbox"
-                required
-                className="w-4 h-4 mt-1 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-              />
-              <label className="ml-2 text-sm text-gray-600">
-                I agree to ShopHub's{" "}
-                <a href="#" className="text-blue-600 hover:underline">
-                  Terms of Service
-                </a>{" "}
-                and{" "}
-                <a href="#" className="text-blue-600 hover:underline">
-                  Privacy Policy
-                </a>
-              </label>
-            </div>
-
             {/* Create Account Button */}
             <button
               type="submit"
@@ -224,21 +214,6 @@ export default function RegisterPage() {
           >
             Sign in to your account
           </Link>
-        </div>
-
-        {/* Footer */}
-        <div className="mt-8 text-center text-sm text-gray-600">
-          <p>
-            By creating an account, you agree to ShopHub's{" "}
-            <a href="#" className="text-blue-600 hover:underline">
-              Conditions of Use
-            </a>{" "}
-            and{" "}
-            <a href="#" className="text-blue-600 hover:underline">
-              Privacy Notice
-            </a>
-            .
-          </p>
         </div>
       </div>
     </div>

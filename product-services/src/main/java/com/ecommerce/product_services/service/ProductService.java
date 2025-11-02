@@ -50,7 +50,8 @@ public class ProductService {
                 if (sameBrand) {
                     System.out.println("✅ Found existing product with same name and brand. Checking merchant...");
 
-                    // Add new merchant to existing product
+                    
+        
                     if (product.getMerchants() != null && !product.getMerchants().isEmpty()) {
                         Product.Merchant newMerchant = product.getMerchants().get(0);
 
@@ -59,7 +60,7 @@ public class ProductService {
                             .anyMatch(m -> m.getMerchant_id() == newMerchant.getMerchant_id());
 
                         if (merchantExists) {
-                            // Merchant already sells this exact product - reject the request
+            
                             System.out.println("❌ Merchant " + newMerchant.getMerchant_id() + " already sells this product.");
                             throw new IllegalArgumentException("You have already added this product. You cannot add the same product twice.");
                         } else {
@@ -73,7 +74,7 @@ public class ProductService {
             }
         }
 
-        // No matching product found - create new product
+        
         System.out.println("📦 Creating new product entry.");
         String imageUrl = fileStorageService.store(imageFile);
         product.setImageUrl(imageUrl);
@@ -99,6 +100,18 @@ public class ProductService {
         }
 
         return productRepository.findByCategory(sanitizedCategory);
+    }
+
+    public List<Product> searchProducts(String searchTerm) {
+        // Sanitize search term to prevent NoSQL injection
+        String sanitizedSearchTerm = InputSanitizer.sanitizeForRegex(searchTerm);
+
+        // Validate input
+        if (!InputSanitizer.isValidInput(searchTerm)) {
+            throw new IllegalArgumentException("Invalid search query detected");
+        }
+
+        return productRepository.searchByMultipleFields(sanitizedSearchTerm);
     }
 
 

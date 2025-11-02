@@ -15,8 +15,8 @@ export default function CheckoutPage() {
 
   async function placeOrder() {
     if (!userId) {
-      showToast("User ID missing. Please log in again.", "error");
-      setTimeout(() => navigate("/login"), 2000);
+      // Redirect directly to login without showing error message
+      navigate("/login");
       return;
     }
 

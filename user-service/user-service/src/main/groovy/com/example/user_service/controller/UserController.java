@@ -12,9 +12,10 @@ import java.util.Map;
 public class UserController {
     @Autowired
     private  UserService userService;
+    // extra i have added for safe practice can remove this contrusctor
     public UserController(UserService userService) { this.userService = userService; }
 
-    // NEW: cleaner "me" endpoint using the authentication set by JwtAuthenticationFilter
+
     @GetMapping("/user/me")
     public Object me(Authentication auth) {
         if (auth == null || auth.getName() == null) return Map.of("error", "Unauthenticated");
@@ -22,7 +23,7 @@ public class UserController {
         return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole().name());
     }
 
-    // Your original endpoint kept (now protected by SecurityConfig)
+    
     @GetMapping("/user/profile")
     public Map<String, Object> getProfile(Authentication auth) {
         if (auth == null) return Map.of("error", "Missing or invalid Authorization header");

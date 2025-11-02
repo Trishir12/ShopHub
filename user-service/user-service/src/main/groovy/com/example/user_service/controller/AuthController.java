@@ -22,29 +22,19 @@ public class AuthController {
     private  JwtUtil jwtUtil;
     @Autowired
     private  RefreshTokenService refreshTokenService;
-
+    // extra i have added for safe practice
     public AuthController(UserService userService, JwtUtil jwtUtil, RefreshTokenService refreshTokenService) {
         this.userService = userService;
         this.jwtUtil = jwtUtil;
         this.refreshTokenService = refreshTokenService;
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody AuthRequest request) {
-        if (userService.findByEmail(request.getEmail()).isPresent()) {
-            return ResponseEntity.badRequest().body("Email already registered");
-        }
-        User user = new User();
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-        user.setPassword(userService.encodePassword(request.getPassword()));
-        user.setRole(User.Role.valueOf(request.getRole())); // expects END_USER or MERCHANT
-        userService.saveUser(user);
+   @PostMapping("/register")
+public ResponseEntity<?> register(@Valid @RequestBody AuthRequest request) {
+    AuthResponse response = userService.registerUser(request);
+    return ResponseEntity.ok(response);
+}
 
-        String access = jwtUtil.generateAccessToken(user);
-        String refresh = refreshTokenService.create(user.getEmail()).getToken();
-        return ResponseEntity.ok(new AuthResponse(access, refresh));
-    }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {

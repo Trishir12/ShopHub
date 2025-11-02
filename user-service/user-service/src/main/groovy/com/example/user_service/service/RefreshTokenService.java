@@ -4,7 +4,6 @@ import com.example.user_service.model.RefreshToken;
 import com.example.user_service.repository.RefreshTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -12,8 +11,10 @@ import java.util.Base64;
 
 @Service
 public class RefreshTokenService {
-    private final RefreshTokenRepository repo;
-    private final SecureRandom random = new SecureRandom();
+    @Autowired
+    private RefreshTokenRepository repo;
+    @Autowired
+    private SecureRandom random = new SecureRandom();
 
     @Value("${jwt.refresh-exp-days:15}")
     private int refreshExpDays;

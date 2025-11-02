@@ -156,17 +156,35 @@ export default function CartPage() {
   const handleQuantityChange = async (item, newQty) => {
     if (newQty < 1) return;
 
-    // Check stock availability
+    // Check stock availability - ALWAYS validate against actual stock
     const product = productDetails[item.productId];
     const availableStock = product?.stock || 0;
 
-    if (newQty > availableStock && userId) {
-      // Set error for this specific item (only for logged-in users with real stock data)
-      setStockErrors(prev => ({
-        ...prev,
-        [item.id]: `Exceeding available stock (${availableStock} available)`
-      }));
-      return;
+    // For guest users, fetch real-time stock from product API
+    if (!userId) {
+      try {
+        const res = await productAPI.get(`/products/${item.productId}`);
+        const merchantData = res.data.merchants?.find(m => m.merchant_id === item.merchantId);
+        const realStock = merchantData?.stock || 0;
+
+        if (newQty > realStock) {
+          showToast(`Cannot add more! Only ${realStock} items available in stock.`, "warning", 4000);
+          return;
+        }
+      } catch (err) {
+        console.error("Failed to fetch stock:", err);
+        showToast("Failed to validate stock. Please try again.", "error");
+        return;
+      }
+    } else {
+      // For logged-in users, use cached stock data
+      if (newQty > availableStock) {
+        setStockErrors(prev => ({
+          ...prev,
+          [item.id]: `Exceeding available stock (${availableStock} available)`
+        }));
+        return;
+      }
     }
 
     // Clear error if quantity is valid
@@ -260,12 +278,9 @@ export default function CartPage() {
       return;
     }
 
-    // If user is not logged in, redirect to login
+    // If user is not logged in, redirect directly to login without error message
     if (!userId) {
-      showToast("Please login to place your order", "warning", 3000);
-      setTimeout(() => {
-        navigate("/login");
-      }, 1500);
+      navigate("/login");
       return;
     }
 
@@ -439,17 +454,9 @@ export default function CartPage() {
                     <span>Subtotal:</span>
                     <span className="font-medium">₹{subtotal.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-700">
-                    <span>Shipping:</span>
-                    <span className="font-medium text-green-600">FREE</span>
-                  </div>
-                  <div className="flex justify-between text-gray-700">
-                    <span>Tax (estimated):</span>
-                    <span className="font-medium">₹{(subtotal * 0.18).toFixed(2)}</span>
-                  </div>
                   <div className="border-t pt-3 flex justify-between text-xl font-bold">
                     <span>Total:</span>
-                    <span>₹{(subtotal * 1.18).toFixed(2)}</span>
+                    <span>₹{subtotal.toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -467,12 +474,6 @@ export default function CartPage() {
                 >
                   Continue Shopping
                 </button>
-
-                <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm text-blue-800">
-                    <strong>FREE Delivery</strong> on orders over ₹500
-                  </p>
-                </div>
               </div>
             </div>
           </div>

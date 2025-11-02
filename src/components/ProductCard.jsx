@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart, Plus, Minus } from "lucide-react";
 import { useState, useEffect } from "react";
 import Toast from "./Toast";
 import { useToast } from "../hooks/useToast";
@@ -8,9 +8,69 @@ import { useToast } from "../hooks/useToast";
 export default function ProductCard({ p, onProductClick }) {
   const { userId, accessToken } = useAuth();
   const { toast, showToast, hideToast } = useToast();
+  const [cartQuantity, setCartQuantity] = useState(0); // Track quantity in cart
 
   const merchant = p.merchants?.[0];
   const actualStock = merchant?.stock || 0;
+
+  // Load cart quantity on mount and when userId changes
+  useEffect(() => {
+    loadCartQuantity();
+  }, [userId, p.id]);
+
+  // Listen for cart merge event after login
+  useEffect(() => {
+    const handleCartMerged = () => {
+      console.log("🔄 Cart merged event received, reloading cart quantity for product:", p.name);
+      loadCartQuantity();
+    };
+
+    const handleCartUpdated = () => {
+      console.log("🔄 Cart updated event received, reloading cart quantity for product:", p.name);
+      loadCartQuantity();
+    };
+
+    window.addEventListener('cartMerged', handleCartMerged);
+    window.addEventListener('cartUpdated', handleCartUpdated);
+
+    return () => {
+      window.removeEventListener('cartMerged', handleCartMerged);
+      window.removeEventListener('cartUpdated', handleCartUpdated);
+    };
+  }, [userId, p.id]);
+
+  async function loadCartQuantity() {
+    try {
+      // If user is not logged in, check localStorage cart
+      if (!userId || !accessToken) {
+        const localCart = JSON.parse(localStorage.getItem("guestCart") || "[]");
+        const existingItem = localCart.find(
+          item => item.productId === p.id && item.merchantId === p.merchants?.[0]?.merchant_id
+        );
+        setCartQuantity(existingItem ? existingItem.quantity : 0);
+        return;
+      }
+
+      // User is logged in - check backend cart
+      const cartRes = await axios.get(
+        `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/get/${userId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+      const cartItems = cartRes.data.cartItems || cartRes.data || [];
+      const existingItem = cartItems.find(
+        item => item.productId === p.id && item.merchantId === p.merchants?.[0]?.merchant_id
+      );
+      setCartQuantity(existingItem ? existingItem.quantity : 0);
+    } catch (err) {
+      console.error("❌ Failed to load cart quantity:", err);
+      setCartQuantity(0);
+    }
+  }
 
   async function handleAddToCart() {
     // Check if merchant data exists
@@ -58,7 +118,13 @@ export default function ProductCard({ p, onProductClick }) {
         // Save updated cart to localStorage
         localStorage.setItem("guestCart", JSON.stringify(localCart));
         console.log("🛒 Added to guest cart:", localCart);
-        showToast("Product added to cart!", "success");
+        // No toast notification - just update the UI
+
+        // Update cart quantity state
+        const updatedItem = localCart.find(
+          item => item.productId === p.id && item.merchantId === p.merchants[0].merchant_id
+        );
+        setCartQuantity(updatedItem ? updatedItem.quantity : 0);
       } catch (err) {
         console.error("❌ Add to guest cart failed:", err);
         showToast("Failed to add to cart", "error");
@@ -112,11 +178,205 @@ export default function ProductCard({ p, onProductClick }) {
       );
 
       console.log("✅ Added to cart:", res.data);
-      showToast("Product added to cart!", "success");
+      // No toast notification - just update the UI
+
+      // Update cart quantity state
+      await loadCartQuantity();
+      // Dispatch event to notify modal
+      window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
       console.error("❌ Add to cart failed:", err);
       const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message;
       showToast("Failed to add to cart: " + errorMsg, "error");
+    }
+  }
+
+  async function handleIncreaseQuantity() {
+    const newQty = cartQuantity + 1;
+
+    if (newQty > actualStock) {
+      showToast(`Cannot add more! Only ${actualStock} items available in stock.`, "warning", 4000);
+      return;
+    }
+
+    // If user is not logged in, update localStorage cart
+    if (!userId || !accessToken) {
+      try {
+        const localCart = JSON.parse(localStorage.getItem("guestCart") || "[]");
+        const itemIndex = localCart.findIndex(
+          item => item.productId === p.id && item.merchantId === p.merchants[0].merchant_id
+        );
+
+        if (itemIndex !== -1) {
+          localCart[itemIndex].quantity = newQty;
+          localStorage.setItem("guestCart", JSON.stringify(localCart));
+          setCartQuantity(newQty);
+          // No toast notification - just update the UI
+        }
+      } catch (err) {
+        console.error("❌ Failed to update guest cart:", err);
+        showToast("Failed to update quantity", "error");
+      }
+      return;
+    }
+
+    // User is logged in - update backend cart
+    try {
+      console.log("📤 Increasing quantity to:", newQty);
+      await axios.put(
+        `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/update`,
+        {
+          userId: parseInt(userId),
+          productId: p.id,
+          merchantId: p.merchants[0].merchant_id,
+          price: p.merchants[0].price,
+          quantity: newQty,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+      setCartQuantity(newQty);
+      window.dispatchEvent(new Event('cartUpdated'));
+      console.log("✅ Backend cart increased to quantity:", newQty);
+      // No toast notification - just update the UI
+    } catch (err) {
+      console.error("❌ Failed to increase quantity:", err);
+      console.error("Error details:", err.response?.data);
+      showToast("Failed to update quantity", "error");
+    }
+  }
+
+  async function handleDecreaseQuantity() {
+    console.log("🔽 Decrease quantity clicked, current quantity:", cartQuantity);
+    const newQty = cartQuantity - 1;
+
+    if (newQty <= 0) {
+      // Remove item from cart completely
+      console.log("🗑️ Quantity will be 0, removing from cart completely");
+      try {
+        await handleRemoveFromCart();
+        console.log("✅ Item removed, cartQuantity should now be 0");
+      } catch (err) {
+        console.error("❌ Error during removal:", err);
+      }
+      return;
+    }
+
+    console.log("📉 Decreasing quantity to:", newQty);
+
+    // If user is not logged in, update localStorage cart
+    if (!userId || !accessToken) {
+      try {
+        const localCart = JSON.parse(localStorage.getItem("guestCart") || "[]");
+        const itemIndex = localCart.findIndex(
+          item => item.productId === p.id && item.merchantId === p.merchants[0].merchant_id
+        );
+
+        if (itemIndex !== -1) {
+          localCart[itemIndex].quantity = newQty;
+          localStorage.setItem("guestCart", JSON.stringify(localCart));
+          setCartQuantity(newQty);
+          console.log("✅ Guest cart updated to quantity:", newQty);
+          // No toast notification - just update the UI
+        }
+      } catch (err) {
+        console.error("❌ Failed to update guest cart:", err);
+        showToast("Failed to update quantity", "error");
+      }
+      return;
+    }
+
+    // User is logged in - update backend cart by setting new quantity
+    try {
+      console.log("📤 Sending update request to backend:", {
+        userId: parseInt(userId),
+        productId: p.id,
+        merchantId: p.merchants[0].merchant_id,
+        quantity: newQty
+      });
+
+      // Use the update endpoint to set the new quantity
+      await axios.put(
+        `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/update`,
+        {
+          userId: parseInt(userId),
+          productId: p.id,
+          merchantId: p.merchants[0].merchant_id,
+          price: p.merchants[0].price,
+          quantity: newQty,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+      setCartQuantity(newQty);
+      window.dispatchEvent(new Event('cartUpdated'));
+      console.log("✅ Backend cart decreased to quantity:", newQty);
+      // No toast notification - just update the UI
+    } catch (err) {
+      console.error("❌ Failed to decrease quantity:", err);
+      console.error("Error details:", err.response?.data);
+      showToast("Failed to update quantity", "error");
+    }
+  }
+
+  async function handleRemoveFromCart() {
+    // If user is not logged in, remove from localStorage cart
+    if (!userId || !accessToken) {
+      try {
+        const localCart = JSON.parse(localStorage.getItem("guestCart") || "[]");
+        const updatedCart = localCart.filter(
+          item => !(item.productId === p.id && item.merchantId === p.merchants[0].merchant_id)
+        );
+        localStorage.setItem("guestCart", JSON.stringify(updatedCart));
+        setCartQuantity(0);
+        window.dispatchEvent(new Event('cartUpdated'));
+        console.log("✅ Removed from guest cart");
+        // No toast notification - just update the UI
+      } catch (err) {
+        console.error("❌ Failed to remove from guest cart:", err);
+        showToast("Failed to remove from cart", "error");
+      }
+      return;
+    }
+
+    // User is logged in - remove from backend cart
+    try {
+      console.log("🗑️ Removing from cart:", {
+        userId: parseInt(userId),
+        productId: p.id,
+        merchantId: p.merchants[0].merchant_id
+      });
+
+      await axios.delete(
+        `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/remove`,
+        {
+          data: {
+            userId: parseInt(userId),
+            productId: p.id,
+            merchantId: p.merchants[0].merchant_id,
+            price: p.merchants[0].price, // Required by backend validation
+            quantity: 1, // Required by backend validation (min value is 1)
+          },
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+      console.log("✅ Successfully removed from cart");
+      setCartQuantity(0);
+      window.dispatchEvent(new Event('cartUpdated'));
+      // No toast notification - just update the UI
+    } catch (err) {
+      console.error("❌ Failed to remove from cart:", err);
+      console.error("Error details:", err.response?.data);
+      showToast("Failed to remove from cart: " + (err.response?.data?.error || err.message), "error");
     }
   }
 
@@ -187,9 +447,6 @@ export default function ProductCard({ p, onProductClick }) {
                 ₹{merchant.price.toFixed(2)}
               </span>
             </div>
-            <div className="text-xs text-green-700 font-medium mt-1">
-              FREE Delivery
-            </div>
           </div>
         )}
 
@@ -203,18 +460,46 @@ export default function ProductCard({ p, onProductClick }) {
           <div className="text-sm text-green-600 mb-2">In Stock</div>
         )}
 
-        {/* Add to Cart Button */}
+        {/* Add to Cart Button or Quantity Controls */}
         {merchant && stock > 0 && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddToCart();
-            }}
-            className="w-full bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-medium py-2 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
-          >
-            <ShoppingCart size={18} />
-            Add to Cart
-          </button>
+          <>
+            {cartQuantity === 0 ? (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleAddToCart();
+                }}
+                className="w-full bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-medium py-2 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
+              >
+                <ShoppingCart size={18} />
+                Add to Cart
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDecreaseQuantity();
+                  }}
+                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-900 font-bold py-2 px-3 rounded-lg transition-colors duration-200 flex items-center justify-center"
+                >
+                  <Minus size={18} />
+                </button>
+                <div className="flex-1 text-center font-bold text-lg text-gray-900">
+                  {cartQuantity}
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleIncreaseQuantity();
+                  }}
+                  className="flex-1 bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-bold py-2 px-3 rounded-lg transition-colors duration-200 flex items-center justify-center"
+                >
+                  <Plus size={18} />
+                </button>
+              </div>
+            )}
+          </>
         )}
         {stock === 0 && (
           <button

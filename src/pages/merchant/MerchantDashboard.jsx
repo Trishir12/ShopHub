@@ -5,6 +5,7 @@ import MerchantLayout from "../../layouts/MerchantLayout";
 import { Package, Upload, DollarSign, Star, Box, Trash2, Edit } from "lucide-react";
 import Toast from "../../components/Toast";
 import { useToast } from "../../hooks/useToast";
+import ConfirmModal from "../../components/ConfirmModal";
 
 const VALID_CATEGORIES = [
   "Electronics",
@@ -34,6 +35,11 @@ export default function MerchantDashboard() {
   const [busy, setBusy] = useState(false);
   const [merchantId, setMerchantId] = useState(null);
   const { toast, showToast, hideToast } = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(null); // { productId, productName }
+  const [editingProduct, setEditingProduct] = useState(null); // Product being edited
+  const [editForm, setEditForm] = useState(null); // Form data for editing
+  const [editImage, setEditImage] = useState(null); // New image for editing
+  const [editImagePreview, setEditImagePreview] = useState(null); // Preview for edit image
 
   // Fetch merchant ID from userId
   useEffect(() => {
@@ -184,10 +190,16 @@ export default function MerchantDashboard() {
     }
   }
 
-  async function handleDelete(productId) {
-    if (!confirm("Are you sure you want to delete this product?")) {
-      return;
-    }
+  function handleDeleteClick(productId, productName) {
+    setConfirmDelete({ productId, productName });
+  }
+
+  async function handleDeleteConfirm() {
+    if (!confirmDelete) return;
+
+    const { productId } = confirmDelete;
+    setConfirmDelete(null); // Close modal
+
     try {
       console.log("🗑️ Deleting product:", productId);
       await productAPI.delete(`/products/${productId}`);
@@ -200,6 +212,99 @@ export default function MerchantDashboard() {
     }
   }
 
+  function handleDeleteCancel() {
+    setConfirmDelete(null);
+  }
+
+  function handleEditClick(product) {
+    const effectiveMerchantId = merchantId || parseInt(userId);
+    setEditingProduct(product);
+    setEditForm({
+      name: product.name,
+      brand: product.brand,
+      category: product.category,
+      description: product.description,
+      attributes: product.attributes || { color: "", storage: "" },
+      merchants: [{
+        merchantId: effectiveMerchantId,
+        name: product.merchants?.[0]?.name || "ShopX",
+        price: product.merchants?.[0]?.price || "",
+        stock: product.merchants?.[0]?.stock || ""
+      }]
+    });
+    setEditImagePreview(product.imageUrl ? `${import.meta.env.VITE_PRODUCT_SERVICE_URL}${product.imageUrl}` : null);
+    setEditImage(null);
+  }
+
+  function handleEditCancel() {
+    setEditingProduct(null);
+    setEditForm(null);
+    setEditImage(null);
+    setEditImagePreview(null);
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    if (!editForm.name || !editForm.category) {
+      showToast("Please fill in all required fields", "warning");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const token = localStorage.getItem("accessToken");
+      const effectiveMerchantId = merchantId || parseInt(userId);
+
+      const productData = {
+        ...editForm,
+        merchants: [{
+          merchant_id: effectiveMerchantId,
+          name: editForm.merchants[0].name,
+          price: parseFloat(editForm.merchants[0].price),
+          stock: parseInt(editForm.merchants[0].stock)
+        }]
+      };
+
+      const fd = new FormData();
+      fd.append(
+        "product",
+        new Blob([JSON.stringify(productData)], { type: "application/json" })
+      );
+
+      // Only append image if a new one was selected
+      if (editImage) {
+        fd.append("image", editImage);
+      }
+
+      await productAPI.put(`/products/${editingProduct.id || editingProduct._id}`, fd, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "Authorization": `Bearer ${token}`
+        },
+      });
+
+      console.log("✅ Product updated, reloading list...");
+      await load();
+      showToast("Product updated successfully!", "success");
+      handleEditCancel();
+    } catch (err) {
+      console.error("❌ Failed to update product:", err);
+      showToast("Failed to update product: " + (err.response?.data?.error || err.message), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleEditImageChange(e) {
+    const file = e.target.files?.[0];
+    if (file) {
+      setEditImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setEditImagePreview(reader.result);
+      reader.readAsDataURL(file);
+    }
+  }
+
   return (
     <MerchantLayout>
       {toast && (
@@ -208,6 +313,16 @@ export default function MerchantDashboard() {
           type={toast.type}
           onClose={hideToast}
           duration={toast.duration}
+        />
+      )}
+      {confirmDelete && (
+        <ConfirmModal
+          message={`Are you sure you want to delete "${confirmDelete.productName}"? This action cannot be undone.`}
+          onConfirm={handleDeleteConfirm}
+          onCancel={handleDeleteCancel}
+          confirmText="Delete"
+          cancelText="Cancel"
+          type="danger"
         />
       )}
       <div className="flex justify-between items-center mb-6">
@@ -490,7 +605,21 @@ export default function MerchantDashboard() {
                     </div>
                     <div className="flex flex-col gap-2">
                       <button
-                        onClick={() => handleDelete(p.id || p._id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditClick(p);
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition-colors"
+                        title="Edit product"
+                      >
+                        <Edit size={16} />
+                        <span className="text-sm font-medium">Edit</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteClick(p.id || p._id, p.name);
+                        }}
                         className="flex items-center gap-2 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors"
                         title="Delete product"
                       >
@@ -505,6 +634,201 @@ export default function MerchantDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Edit Product Modal */}
+      {editingProduct && editForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-2xl font-bold text-gray-900">Edit Product</h2>
+              <button
+                onClick={handleEditCancel}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-5">
+              {/* Product Name */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Product Name *
+                </label>
+                <input
+                  type="text"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., iPhone 15 Pro"
+                />
+              </div>
+
+              {/* Brand & Category */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Brand
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.brand}
+                    onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="e.g., Apple"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Category *
+                  </label>
+                  <select
+                    value={editForm.category}
+                    onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">Select Category</option>
+                    {VALID_CATEGORIES.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  rows={3}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Product description..."
+                />
+              </div>
+
+              {/* Attributes */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Color
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.attributes.color}
+                    onChange={(e) => setEditForm({
+                      ...editForm,
+                      attributes: { ...editForm.attributes, color: e.target.value }
+                    })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="e.g., Black"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Storage
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.attributes.storage}
+                    onChange={(e) => setEditForm({
+                      ...editForm,
+                      attributes: { ...editForm.attributes, storage: e.target.value }
+                    })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="e.g., 256GB"
+                  />
+                </div>
+              </div>
+
+              {/* Price & Stock */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editForm.merchants[0].price}
+                    onChange={(e) => setEditForm({
+                      ...editForm,
+                      merchants: [{ ...editForm.merchants[0], price: e.target.value }]
+                    })}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Stock *
+                  </label>
+                  <input
+                    type="number"
+                    value={editForm.merchants[0].stock}
+                    onChange={(e) => setEditForm({
+                      ...editForm,
+                      merchants: [{ ...editForm.merchants[0], stock: e.target.value }]
+                    })}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Product Image
+                </label>
+                {editImagePreview && (
+                  <div className="mb-3">
+                    <img
+                      src={editImagePreview}
+                      alt="Preview"
+                      className="h-32 w-32 object-cover rounded-lg border border-gray-300"
+                    />
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleEditImageChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Leave empty to keep current image
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="flex-1 bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-bold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {busy ? "Updating..." : "Update Product"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleEditCancel}
+                  className="px-6 py-3 border-2 border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </MerchantLayout>
   );
 }

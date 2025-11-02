@@ -14,10 +14,8 @@ import java.util.Map;
 
 @Component
 public class JwtUtil {
-    @Autowired
-    private SecretKey secretKey;
-    @Autowired
-    private long accessExpMillis;
+    private final SecretKey secretKey;
+    private final long accessExpMillis;
 
     public JwtUtil(
             @Value("${jwt.secret}") String secret,
@@ -30,19 +28,19 @@ public class JwtUtil {
     public String generateAccessToken(User user) {
         Instant now = Instant.now();
         return Jwts.builder()
-                .setSubject(user.getEmail())
-                .addClaims(Map.of(
+                .subject(user.getEmail())
+                .claims(Map.of(
                         "role", user.getRole().name(),
                         "userId", user.getId()
                 ))
-                .setIssuedAt(Date.from(now))
-                .setExpiration(Date.from(now.plusMillis(accessExpMillis)))
-                .signWith(secretKey, SignatureAlgorithm.HS384)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(accessExpMillis)))
+                .signWith(secretKey, Jwts.SIG.HS384)
                 .compact();
     }
 
     public Jws<Claims> parse(String token) {
-        return Jwts.parserBuilder().setSigningKey(secretKey).build().parseClaimsJws(token);
+        return Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token);
     }
 
     public String getEmail(String token) {

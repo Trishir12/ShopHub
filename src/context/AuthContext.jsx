@@ -37,27 +37,75 @@ export function AuthProvider({ children }) {
 
       console.log(`📦 Merging ${guestCart.length} guest cart items with user cart...`);
 
-      // Add each guest cart item to the user's backend cart
+      // Step 1: Get user's existing cart from backend
+      let existingCart = [];
+      try {
+        const cartRes = await axios.get(
+          `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/get/${userId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        existingCart = cartRes.data || [];
+        console.log(`📦 User has ${existingCart.length} items in backend cart`);
+      } catch (err) {
+        console.error("⚠️ Failed to fetch existing cart, assuming empty:", err);
+      }
+
+      // Step 2: Merge each guest cart item
       for (const item of guestCart) {
         try {
-          const payload = {
-            userId,
-            productId: item.productId,
-            merchantId: item.merchantId,
-            price: item.price,
-            quantity: item.quantity,
-          };
-
-          await axios.post(
-            `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/add`,
-            payload,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            }
+          // Check if item already exists in user's cart
+          const existingItem = existingCart.find(
+            (cartItem) =>
+              cartItem.productId === item.productId &&
+              cartItem.merchantId === item.merchantId
           );
-          console.log(`✅ Merged item ${item.productId} to user cart`);
+
+          if (existingItem) {
+            // Item exists - use UPDATE to set the quantity (not add)
+            // We'll use the guest cart quantity as the final quantity
+            console.log(`🔄 Item ${item.productId} exists in user cart (qty: ${existingItem.quantity}), updating to guest cart qty: ${item.quantity}`);
+
+            await axios.put(
+              `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/update`,
+              {
+                userId,
+                productId: item.productId,
+                merchantId: item.merchantId,
+                price: item.price,
+                quantity: item.quantity, // Set to guest cart quantity
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
+            );
+            console.log(`✅ Updated item ${item.productId} to quantity ${item.quantity}`);
+          } else {
+            // Item doesn't exist - use ADD
+            console.log(`➕ Item ${item.productId} doesn't exist in user cart, adding with qty: ${item.quantity}`);
+
+            await axios.post(
+              `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/add`,
+              {
+                userId,
+                productId: item.productId,
+                merchantId: item.merchantId,
+                price: item.price,
+                quantity: item.quantity,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
+            );
+            console.log(`✅ Added item ${item.productId} with quantity ${item.quantity}`);
+          }
         } catch (err) {
           console.error(`❌ Failed to merge item ${item.productId}:`, err);
         }
@@ -66,6 +114,9 @@ export function AuthProvider({ children }) {
       // Clear guest cart after successful merge
       localStorage.removeItem("guestCart");
       console.log("✅ Guest cart merged and cleared");
+
+      // Dispatch event to notify components to reload cart
+      window.dispatchEvent(new Event('cartMerged'));
     } catch (err) {
       console.error("❌ Failed to merge guest cart:", err);
     }

@@ -11,7 +11,6 @@ public class AuthRequest {
     @NotBlank @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
 
-    // Only required for register
     @NotBlank(message = "Name is required for registration")
     private String name;
 

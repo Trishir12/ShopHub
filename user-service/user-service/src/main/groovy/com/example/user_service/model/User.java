@@ -18,7 +18,7 @@ public class User {
     private String email;
 
     @Column(nullable = false)
-    private String password; // hashed with BCrypt
+    private String password; 
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -29,6 +29,12 @@ public class User {
 
     @Column(name = "address", length = 500)
     private String address;
+
+    @Column(name = "business_name", length = 200)
+    private String businessName;
+
+    @Column(name = "business_description", length = 1000)
+    private String businessDescription;
 
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
@@ -93,6 +99,22 @@ public class User {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public String getBusinessName() {
+        return businessName;
+    }
+
+    public void setBusinessName(String businessName) {
+        this.businessName = businessName;
+    }
+
+    public String getBusinessDescription() {
+        return businessDescription;
+    }
+
+    public void setBusinessDescription(String businessDescription) {
+        this.businessDescription = businessDescription;
     }
 
     public Instant getCreatedAt() {

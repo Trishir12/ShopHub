@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import MerchantLayout from "../../layouts/MerchantLayout";
-import { Settings, User, Mail, Phone, MapPin, Save, Edit2 } from "lucide-react";
+import { Settings, User, Mail, MapPin, Save, Edit2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import axios from "axios";
 import Toast from "../../components/Toast";
@@ -15,7 +15,6 @@ export default function SettingsPage() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    phone: "",
     address: "",
     businessName: "",
     businessDescription: "",
@@ -45,7 +44,6 @@ export default function SettingsPage() {
       setFormData({
         name: response.data.name || "",
         email: response.data.email || "",
-        phone: response.data.phone || "",
         address: response.data.address || "",
         businessName: response.data.businessName || "",
         businessDescription: response.data.businessDescription || "",
@@ -66,7 +64,6 @@ export default function SettingsPage() {
         `${import.meta.env.VITE_USER_SERVICE_URL}/users/${userId}`,
         {
           name: formData.name,
-          phone: formData.phone,
           address: formData.address,
           businessName: formData.businessName,
           businessDescription: formData.businessDescription,
@@ -80,7 +77,6 @@ export default function SettingsPage() {
       setUserInfo({
         ...userInfo,
         name: formData.name,
-        phone: formData.phone,
         address: formData.address,
         businessName: formData.businessName,
         businessDescription: formData.businessDescription,
@@ -159,26 +155,13 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
                   Email Address
+                  <span className="text-xs text-gray-500 ml-2">(Cannot be edited)</span>
                 </label>
                 <input
                   type="email"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  disabled={!isEditing}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-[#FFD814] focus:border-transparent transition disabled:bg-gray-100 disabled:cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  disabled={!isEditing}
-                  placeholder="Enter your phone number"
-                  className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-[#FFD814] focus:border-transparent transition disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  disabled={true}
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2.5 bg-gray-100 cursor-not-allowed"
                 />
               </div>
               <div>

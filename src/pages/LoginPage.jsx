@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Lock, Mail, Eye, EyeOff } from "lucide-react";
+import axios from "axios";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -12,12 +13,69 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
 
+  const mergeGuestCart = async (userId, accessToken) => {
+    try {
+      const guestCart = JSON.parse(localStorage.getItem("guestCart") || "[]");
+
+      if (guestCart.length === 0) {
+        console.log("📦 No guest cart items to merge");
+        return;
+      }
+
+      console.log(`📦 Merging ${guestCart.length} guest cart items to user account...`);
+
+      // Add each guest cart item to the user's cart
+      for (const item of guestCart) {
+        try {
+          const payload = {
+            userId: Number(userId),
+            productId: item.productId,
+            merchantId: item.merchantId,
+            price: item.price,
+            quantity: item.quantity,
+          };
+
+          await axios.post(
+            `${import.meta.env.VITE_CHECKOUT_SERVICE_URL}/cart/add`,
+            payload,
+            {
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+            }
+          );
+          console.log(`✅ Merged item: ${item.name}`);
+        } catch (err) {
+          console.error(`❌ Failed to merge item ${item.name}:`, err);
+          // Continue with other items even if one fails
+        }
+      }
+
+      // Clear guest cart after successful merge
+      localStorage.removeItem("guestCart");
+      console.log("✅ Guest cart merged and cleared");
+
+      // Dispatch custom event to notify ProductCard components to reload cart
+      window.dispatchEvent(new Event('cartMerged'));
+    } catch (err) {
+      console.error("❌ Failed to merge guest cart:", err);
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
       const role = await login(email, password);
+
+      // Merge guest cart for END_USER role
+      if (role === "END_USER") {
+        const userId = localStorage.getItem("userId");
+        const accessToken = localStorage.getItem("accessToken");
+        await mergeGuestCart(userId, accessToken);
+      }
+
       if (role === "MERCHANT") {
         navigate("/merchant/dashboard", { replace: true });
       } else {
@@ -107,17 +165,6 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Remember Me */}
-            <div className="flex items-center">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <span className="ml-2 text-sm text-gray-600">Remember me</span>
-              </label>
-            </div>
-
             {/* Sign In Button */}
             <button
               type="submit"
@@ -145,21 +192,6 @@ export default function LoginPage() {
           >
             Create your ShopHub account
           </Link>
-        </div>
-
-        {/* Footer */}
-        <div className="mt-8 text-center text-sm text-gray-600">
-          <p>
-            By continuing, you agree to ShopHub's{" "}
-            <a href="#" className="text-blue-600 hover:underline">
-              Conditions of Use
-            </a>{" "}
-            and{" "}
-            <a href="#" className="text-blue-600 hover:underline">
-              Privacy Notice
-            </a>
-            .
-          </p>
         </div>
       </div>
     </div>
